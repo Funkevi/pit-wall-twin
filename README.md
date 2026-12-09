@@ -2,7 +2,7 @@
 
 **A geotechnical digital twin for open-pit slope monitoring, built on real terrain, satellite imagery and weather from the Bingham Canyon mine, Utah.**
 
-![Python](https://img.shields.io/badge/python-3.11%2B-3776AB) ![scikit-learn](https://img.shields.io/badge/ML-scikit--learn-F7931E) ![three.js](https://img.shields.io/badge/3D-three.js-000000) ![tests](https://img.shields.io/badge/tests-14%20passing-2fa36b)
+![Python](https://img.shields.io/badge/python-3.11%2B-3776AB) ![scikit-learn](https://img.shields.io/badge/ML-scikit--learn-F7931E) ![three.js](https://img.shields.io/badge/3D-three.js-000000) ![tests](https://img.shields.io/badge/tests-14%20passing-2fa36b)  ![licence](https://img.shields.io/badge/licence-MIT-blue)
 
 ![Bingham Canyon open pit: USGS 2 m lidar hillshade blended with a Sentinel-2 summer-2024 composite](docs/bingham-lidar-sentinel2.jpg)
 
@@ -25,6 +25,7 @@
 11. [Limitations](#limitations)
 12. [Roadmap](#roadmap)
 13. [Data sources and attribution](#data-sources-and-attribution)
+14. [Licence](#licence)
 
 ---
 
@@ -352,3 +353,7 @@ The 14 tests cover:
 - Barnes, R., Lehman, C., Mulla, D. (2014). Priority-flood: an optimal depression-filling and watershed-labeling algorithm. *Computers & Geosciences*, 62, 117–127.
 - Hanssen, R. F. (2001). *Radar Interferometry: Data Interpretation and Error Analysis*. Kluwer.
 - Liu, F. T., Ting, K. M., Zhou, Z.-H. (2008). Isolation Forest. *Proc. IEEE ICDM*.
+
+## Licence
+
+The code is released under the [MIT Licence](LICENSE). The bundled data keeps the terms of its sources, listed under [Data sources and attribution](#data-sources-and-attribution).
