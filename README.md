@@ -121,7 +121,7 @@ Like real inverse-velocity forecasts, it tends to predict failure early (the con
 ### 1. Clone and set up
 
 ```powershell
-git clone https://github.com/<your-account>/pit-wall-twin.git
+git clone https://github.com/Funkevi/pit-wall-twin.git
 cd pit-wall-twin
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
