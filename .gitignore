@@ -1,0 +1,11 @@
+# environments and caches
+.venv/
+.cache/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# large intermediate rasters (re-created by the pipeline from cached downloads)
+data/raw/
+data/work/*.npy
+data/work/*.log

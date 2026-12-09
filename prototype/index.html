@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pit Wall Twin</title>
+<meta name="claude:search" content="An interactive digital twin of an open-pit mine slope built on synthetic radar and InSAR data. Scrub through 120 days of monitoring, switch map layers (displacement, velocity, wrapped interferogram, anomaly score, machine-learning failure probability), click any point for its inverse-velocity failure forecast, and see a risk matrix with trigger actions. A drill-hole cross-section estimates ore grade by interpolation and reports tonnage above a cut-off.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a geotechnical monitoring console shown to engineers and managers
+   IDEA the slope-stability radar screen in a pit control room, plus the geologist's drill section
+   PICTURE a shaded 3D open pit coloured by live deformation; a drill-hole section of interpolated grade
+   COLOUR quarry stone ground, rock ink, hazard yellow for selection, deformation runs yellow to oxide red
+   TYPE Archivo 800 for titles and readouts, Archivo for text
+   LAYOUT laptop: pit 60% left, forecast charts right; risk + model band; section band. phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#e8e4dc,#14120f);--panel:light-dark(#f7f5f0,#1f1c18);--ink:light-dark(#1c1915,#ece7df);--mute:light-dark(#5f574c,#a69d90);--line:light-dark(#cfc8bc,#3a352e);--hz:#f2b705;--red:#d7261e;--amb:#e98a10;--grn:#3f8f4e;--blue:light-dark(#2f6fa8,#6aa7dc)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(22px,3vw,44px);padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.wrap{max-width:1320px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(32px,4.4vw,50px);line-height:1.05;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h2{font-weight:800;font-size:clamp(22px,2.4vw,28px);line-height:1.1;letter-spacing:-.01em;margin:0 0 6px;text-wrap:balance}
+h3{font-size:16px;margin:0 0 4px}
+p{margin:0}
+.lede{color:var(--mute);max-width:68ch;margin-top:8px}
+.top{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between}
+.note{font-size:13px;color:var(--mute)}
+.main{display:grid;gap:18px;margin-top:20px;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.pit{position:relative;height:clamp(340px,46vw,560px)}
+.pit canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+.legend{position:absolute;left:12px;bottom:10px;font-size:13px;background:color-mix(in srgb,var(--panel) 88%,transparent);padding:6px 10px;border-radius:6px;pointer-events:none}
+.legend i{display:block;width:170px;height:9px;border-radius:2px;margin:3px 0}
+.legend span{display:flex;justify-content:space-between}
+.banner{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:var(--red);color:#fff;font-weight:800;padding:6px 14px;border-radius:6px;display:none;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chips button,.btn{font:600 14px Archivo,sans-serif;min-height:40px;padding:0 12px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--hz);outline-offset:2px}
+.time{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:10px}
+.time input[type=range]{flex:1 1 220px;accent-color:var(--hz);height:40px}
+select{font:16px Archivo,sans-serif;min-height:40px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 8px}
+.day{font-weight:800;font-size:20px;white-space:nowrap;font-variant-numeric:tabular-nums;min-width:5.5em}
+.reads{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:10px 14px;margin-bottom:12px}
+.reads div{border-top:2px solid var(--line);padding-top:6px}
+.reads b{display:block;font-weight:800;font-size:24px;line-height:1.1;white-space:nowrap}
+.reads small{font-size:13px;color:var(--mute)}
+.tarp{display:inline-block;padding:2px 10px;border-radius:4px;color:#fff;font-weight:800;font-size:15px}
+.fig{position:relative;height:190px;margin-top:4px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+svg text{font:13px Archivo,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+.two{display:grid;gap:18px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.matrix{display:grid;grid-template-columns:auto repeat(5,minmax(0,1fr));gap:3px;font-size:13px;margin-top:10px;max-width:440px}
+.matrix div{aspect-ratio:1.6;display:grid;place-items:center;border-radius:3px;color:#fff;font-weight:600}
+.matrix .ax{color:var(--mute);background:none;aspect-ratio:auto;padding:0 6px}
+.matrix .on{outline:3px solid var(--ink);outline-offset:1px;font-weight:800}
+ul.act{margin:10px 0 0;padding-left:20px}
+ul.act li{margin:3px 0}
+.row{display:grid;grid-template-columns:8.5em minmax(0,1fr) 4em;gap:8px;align-items:center;font-size:14px;margin:5px 0}
+.bar{height:12px;position:relative;background:color-mix(in srgb,var(--line) 50%,transparent);border-radius:2px}
+.bar i{position:absolute;top:0;bottom:0;border-radius:2px}
+.row .v{text-align:right;font-variant-numeric:tabular-nums}
+.sec{position:relative;height:clamp(260px,30vw,380px);margin-top:12px}
+.sec canvas{position:absolute;inset:0;width:100%;height:100%}
+.ctl{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin-top:12px}
+.ctl label{display:flex;gap:8px;align-items:center;font-size:15px}
+.ctl input[type=range]{accent-color:var(--hz);width:180px;height:40px}
+.tons{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px 14px;margin-top:14px}
+.tons b{display:block;font-size:22px;font-weight:800;white-space:nowrap}
+.tons small{color:var(--mute);font-size:13px}
+.skills{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19em),1fr));gap:12px;margin-top:14px}
+.skills div{border-left:3px solid var(--hz);padding:2px 0 2px 12px}
+.skills p{font-size:15px;color:var(--mute)}
+@media(max-width:900px){.main,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.reads b{font-size:20px}.row{grid-template-columns:7em minmax(0,1fr) 3.5em}.legend i{width:120px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap top">
+  <div>
+    <h1>Pit Wall Twin</h1>
+    <p class="lede">A digital twin of an open-pit slope: daily radar and InSAR deformation, an anomaly detector, a failure-probability model and an inverse-velocity forecast feed one risk decision. Below it, drill holes map the orebody under the pit.</p>
+  </div>
+  <p class="note">All data is synthetic, generated in this page.</p>
+</div></header>
+
+<section class="band" style="padding-top:0"><div class="wrap main">
+  <div class="panel">
+    <div class="chips" id="layers" role="group" aria-label="Map layer"></div>
+    <div class="pit"><canvas id="pit" aria-label="3D open pit coloured by the selected layer; click to pick a monitoring point"></canvas>
+      <div class="banner" id="banner">Slope failure</div>
+      <div class="legend" id="legend"></div></div>
+    <div class="time">
+      <button class="btn" id="play" aria-label="Play">Play</button>
+      <span class="day" id="dayl">Day 88</span>
+      <input type="range" id="t" min="0" max="120" value="88" aria-label="Monitoring day">
+      <select id="scn" aria-label="Scenario">
+        <option value="prog">Progressive failure</option>
+        <option value="rain">Rain-triggered failure</option>
+        <option value="stab">Blast, then stable creep</option>
+      </select>
+    </div>
+    <p class="note" style="margin-top:8px">Click the pit to move the monitoring point (yellow pin). Each point averages a 3 × 3 pixel window, 10 m pixels.</p>
+  </div>
+
+  <div class="panel">
+    <div class="reads" id="reads"></div>
+    <h3>Displacement at the point</h3>
+    <div class="fig"><svg id="c1"></svg></div>
+    <h3 style="margin-top:14px">Inverse velocity forecast</h3>
+    <p class="note">When 1/v falls in a straight line, its crossing of zero predicts the failure date (Fukuzono method).</p>
+    <div class="fig"><svg id="c2"></svg></div>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap two">
+  <div class="panel">
+    <h2 id="rtitle">Risk and decision</h2>
+    <p class="note">Likelihood comes from the forecast and the model; consequence from what is working below the wall.</p>
+    <div class="ctl"><label>Below the wall <select id="exp">
+      <option value="2">Area closed, no access</option>
+      <option value="3">Light vehicles passing</option>
+      <option value="5" selected>Shovel and trucks loading</option>
+    </select></label></div>
+    <div class="matrix" id="mx"></div>
+    <ul class="act" id="acts"></ul>
+  </div>
+  <div class="panel">
+    <h2>Failure-probability model</h2>
+    <p class="note">Logistic regression trained in this page on 800 synthetic historical slope records. Target: failure within 14 days.</p>
+    <div id="coef" style="margin-top:12px"></div>
+    <div class="reads" id="mstat" style="margin-top:14px;margin-bottom:0"></div>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap panel">
+  <h2>Under the pit: drill section and resource</h2>
+  <p class="note">Eight vertical drill holes, assays every 12 m. Grade between holes is estimated by anisotropic inverse-distance weighting. Strip 25 m thick, density 2.7 t/m³.</p>
+  <div class="ctl">
+    <label>Cut-off <input type="range" id="cut" min="0.3" max="3" step="0.1" value="1"> <b id="cutl">1.0 g/t</b></label>
+    <div class="chips" id="sview" role="group" aria-label="Section view" style="margin:0"></div>
+  </div>
+  <div class="sec"><canvas id="sec" aria-label="Cross-section of interpolated gold grade with drill holes and pit outline"></canvas></div>
+  <div class="tons" id="tons"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>What the twin covers</h2>
+  <div class="skills">
+    <div><h3>Geotechnical and geospatial modelling</h3><p>Bench-scale pit surface, slope angles from the terrain model, failure kinematics with an accelerating creep law.</p></div>
+    <div><h3>Machine learning</h3><p>A logistic model trained live, scored on a held-out set, and run on every pixel each day as the probability layer.</p></div>
+    <div><h3>Satellite and remote sensing</h3><p>Displacement time series, C-band wrapped interferogram fringes, atmospheric noise, rainfall forcing.</p></div>
+    <div><h3>Digital twin and real-time monitoring</h3><p>The day slider replays the feed; every layer, chart and alert updates from the same state.</p></div>
+    <div><h3>Underground mapping and resource intelligence</h3><p>Drill-hole interpolation, open-pit versus underground tonnage, estimation error against the known truth.</p></div>
+    <div><h3>Risk assessment and decision support</h3><p>Trigger action response plan levels, a 5 × 5 risk matrix and the actions they call for.</p></div>
+  </div>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+let seed=20261208;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const gauss=()=>Math.sqrt(-2*Math.log(rnd()+1e-12))*Math.cos(6.2832*rnd());
+const sig=x=>1/(1+Math.exp(-x));
+
+/* ---------- terrain ---------- */
+const N=72,T=121,C=N/2,A=27,B=21,BEN=7,HB=2.2;
+function height(x,y){const rn=Math.hypot((x-C)/A,(y-C)/B);
+  if(rn>=1)return .35*Math.sin(x*.21)*Math.cos(y*.17)+.25*Math.sin((x+y)*.09);
+  const u=(1-rn)*BEN*1.18,l=Math.floor(u),f=u-l,s=f<.55?0:(f-.55)/.45;
+  return -HB*Math.min(l+s*s*(3-2*s),BEN);}
+const V=new Float32Array((N+1)*(N+1));
+for(let j=0;j<=N;j++)for(let i=0;i<=N;i++)V[j*(N+1)+i]=height(i,j);
+const vz=(i,j)=>V[j*(N+1)+i];
+const rnC=new Float32Array(N*N),slope=new Float32Array(N*N),Wz=new Float32Array(N*N),atm=new Float32Array(N*N),nrm=[];
+const zi=C-A*.62*.707,zj=C-B*.62*.707;
+for(let j=0;j<N;j++)for(let i=0;i<N;i++){const k=j*N+i;
+  rnC[k]=Math.hypot((i+.5-C)/A,(j+.5-C)/B);
+  const gx=(vz(i+1,j)+vz(i+1,j+1)-vz(i,j)-vz(i,j+1))/2,gy=(vz(i,j+1)+vz(i+1,j+1)-vz(i,j)-vz(i+1,j))/2;
+  slope[k]=Math.atan(Math.hypot(gx,gy)*15/HB/10)*57.3;
+  const l=Math.hypot(gx,gy,1);nrm[k]=Math.max(0,(-gx*.35-gy*.55+.76)/l);
+  const d2=(i+.5-zi)**2+(j+.5-zj)**2;Wz[k]=Math.exp(-d2/(2*5.5**2))*(rnC[k]<1.12?1:.35);
+  atm[k]=Math.sin(i*.09+1)*Math.cos(j*.07)+.5*Math.sin((i-j)*.05);}
+
+/* ---------- scenarios: displacement in mm, days ---------- */
+const SC={
+  prog:{name:'Progressive failure',tf:104,f(t){const c=.3,t0=35,tf=104,v0=1.2;return t<t0?c*t:c*t+v0*((tf-t0)*Math.log((tf-t0)/(tf-t))-(t-t0));},rain:[]},
+  rain:{name:'Rain-triggered failure',tf:86,f(t){const c=.3,t0=56,tf=86,v0=1.4;return t<t0?c*t:c*t+v0*((tf-t0)*Math.log((tf-t0)/(tf-t))-(t-t0));},rain:[[52,18],[53,42],[54,61],[55,35],[56,22],[57,9]]},
+  stab:{name:'Blast, then stable creep',tf:null,f(t){return .3*t+(t>40?26*(1-Math.exp(-(t-40)/6)):0);},rain:[]}
+};
+let sc='prog',D=new Float32Array(N*N*T),fail=null;
+function build(){seed=777;const s=SC[sc],F=new Float32Array(T);
+  for(let t=0;t<T;t++)F[t]=s.tf&&t>=s.tf-.5?s.f(s.tf-.6)+900:s.f(t);
+  for(let t=0;t<T;t++){const a=t?gauss()*1.6:0;
+    for(let k=0;k<N*N;k++){const inP=rnC[k]<1?.06*t*(1-rnC[k]):0;
+      D[t*N*N+k]=Wz[k]*F[t]+inP+(t?gauss()*1.1:0)+a*atm[k];}}
+  fail=s.tf;}
+const rainOn=t=>SC[sc].rain.some(r=>r[0]<=t&&r[0]>t-10);
+
+/* ---------- ML: logistic regression on synthetic history ---------- */
+const FN=['Velocity (mm/d)','Acceleration (mm/d²)','Slope angle (°)','Rain, last 10 d'];
+const truth=f=>-5.5+.55*f[0]+4*f[1]+.06*(f[2]-38)+1.2*f[3];
+const X=[],Y=[];seed=42;
+for(let n=0;n<800;n++){const v=-Math.log(rnd()+1e-9)*3,f=[v,gauss()*.25+.07*v*rnd(),25+rnd()*35,rnd()<.25?1:0];X.push(f);Y.push(rnd()<sig(truth(f))?1:0);}
+const mu=[0,1,2,3].map(c=>X.reduce((s,f)=>s+f[c],0)/X.length),sd=[0,1,2,3].map(c=>Math.sqrt(X.reduce((s,f)=>s+(f[c]-mu[c])**2,0)/X.length));
+const Z=X.map(f=>f.map((v,c)=>(v-mu[c])/sd[c])),tr=560;let w=[0,0,0,0,0];
+for(let it=0;it<1500;it++){const g=[0,0,0,0,0];for(let n=0;n<tr;n++){const e=sig(w[4]+Z[n].reduce((s,v,c)=>s+v*w[c],0))-Y[n];for(let c=0;c<4;c++)g[c]+=e*Z[n][c];g[4]+=e;}for(let c=0;c<5;c++)w[c]-=.5*g[c]/tr;}
+const pred=f=>sig(w[4]+f.reduce((s,v,c)=>s+(v-mu[c])/sd[c]*w[c],0));
+const te=X.slice(tr).map((f,n)=>[pred(f),Y[tr+n]]);
+const acc=te.filter(([p,y])=>(p>.5)===!!y).length/te.length;
+const pos=te.filter(r=>r[1]).map(r=>r[0]),neg=te.filter(r=>!r[1]).map(r=>r[0]);
+let auc=0;pos.forEach(p=>neg.forEach(q=>auc+=p>q?1:p===q?.5:0));auc/=pos.length*neg.length;
+const wmax=Math.max(...w.slice(0,4).map(Math.abs));
+$('coef').innerHTML='<p class="note" style="margin-bottom:6px">Standardised weights</p>'+FN.map((n,c)=>`<div class="row"><span>${n}</span><div class="bar"><i style="left:0;width:${Math.abs(w[c])/wmax*100}%;background:${w[c]>0?'var(--red)':'var(--blue)'}"></i></div><span class="v">${w[c].toFixed(2)}</span></div>`).join('');
+
+/* ---------- state ---------- */
+let t=88,layer='disp',si=Math.round(zi),sj=Math.round(zj),playing=null;
+const LAY=[['disp','Displacement'],['vel','Velocity'],['ifg','Interferogram'],['anom','Anomaly score'],['ml','Failure probability']];
+$('layers').innerHTML=LAY.map(([k,n])=>`<button data-k="${k}" aria-pressed="${k===layer}">${n}</button>`).join('');
+const LEG={disp:['Cumulative displacement','0','60 mm'],vel:['Velocity, 5-day','0','10 mm/day'],ifg:['Wrapped phase, C-band','0','2π = 28 mm line of sight'],anom:['Robust z-score of velocity','2','8+'],ml:['Probability of failure in 14 days','0','100%']};
+const SEQ=[[242,183,5],[233,138,16],[215,38,30],[110,14,40]];
+function seq(u){u=Math.max(0,Math.min(1,u))*3;const i=Math.min(2,Math.floor(u)),f=u-i,a=SEQ[i],b=SEQ[i+1];return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f];}
+function hue(u){const h=u*6,x=1-Math.abs(h%2-1),m=[[1,x,0],[x,1,0],[0,1,x],[0,x,1],[x,0,1],[1,0,x]][Math.floor(h)%6];return m.map(v=>40+v*200);}
+const vel=(k,tt)=>tt<5?0:(D[tt*N*N+k]-D[(tt-5)*N*N+k])/5;
+
+function field(){const out=new Float32Array(N*N);
+  if(layer==='anom'){const vs=[];for(let k=0;k<N*N;k++)if(rnC[k]<1.1)vs.push(vel(k,t));vs.sort((a,b)=>a-b);
+    const md=vs[vs.length>>1],mad=vs.map(v=>Math.abs(v-md)).sort((a,b)=>a-b)[vs.length>>1]*1.4826||1;
+    for(let k=0;k<N*N;k++)out[k]=(vel(k,t)-md)/mad;}
+  else if(layer==='ml'){const r=rainOn(t)?1:0;for(let k=0;k<N*N;k++){const v=vel(k,t);out[k]=pred([v,t<10?0:(v-vel(k,t-5))/5,slope[k],r]);}}
+  else for(let k=0;k<N*N;k++)out[k]=layer==='vel'?vel(k,t):D[t*N*N+k]-D[k];
+  return out;}
+
+/* ---------- pit render ---------- */
+const cv=$('pit'),cx=cv.getContext('2d');let pts=[],geo=null;
+function draw(){const W=cv.clientWidth,H=cv.clientHeight,dpr=devicePixelRatio||1;
+  if(cv.width!==W*dpr||cv.height!==H*dpr){cv.width=W*dpr;cv.height=H*dpr;}
+  cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,W,H);
+  const P=(i,j)=>[(i-j)*.866,(i+j)*.5-vz(i,j)*.85];
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){if(Math.hypot((i-C)/A,(j-C)/B)>1.45)continue;const[p,q]=P(i,j);x0=Math.min(x0,p);x1=Math.max(x1,p);y0=Math.min(y0,q);y1=Math.max(y1,q);}
+  const s=Math.min((W-20)/(x1-x0),(H-50)/(y1-y0)),ox=(W-(x1-x0)*s)/2-x0*s,oy=(H-(y1-y0)*s)/2-y0*s+6;
+  const S=(i,j)=>{const[p,q]=P(i,j);return[ox+p*s,oy+q*s];};
+  const f=field();pts=[];cx.lineWidth=.7;
+  for(let d=0;d<2*N-1;d++)for(let i=Math.max(0,d-N+1);i<=Math.min(d,N-1);i++){const j=d-i,k=j*N+i;if(rnC[k]>1.42)continue;
+    const dep=Math.max(0,-(vz(i,j)))/(HB*BEN);let r=168-40*dep,g=150-44*dep,b=128-42*dep;
+    const ox2=Math.sin(i*.7+j*.3)*Math.cos(j*.5)*8;r+=ox2;g+=ox2*.4;
+    let a=0,c=[0,0,0],v=f[k];
+    if(layer==='disp'){a=Math.min(1,v/12)*.92;c=seq(v/60);}
+    else if(layer==='vel'){a=Math.min(1,v/1.2)*.92;c=seq(v/10);}
+    else if(layer==='ifg'){a=.62;c=hue(((v%28)+28)%28/28);}
+    else if(layer==='anom'){a=v>2?Math.min(1,(v-2)/2)*.92:0;c=seq((v-2)/6);}
+    else{a=Math.min(1,v/.08)*.92;c=seq(v);}
+    if(rnC[k]>1.25)a*=.5;
+    const sh=.5+.62*nrm[k];r=(r+(c[0]-r)*a)*sh;g=(g+(c[1]-g)*a)*sh;b=(b+(c[2]-b)*a)*sh;
+    const col=`rgb(${r|0},${g|0},${b|0})`,q=[S(i,j),S(i+1,j),S(i+1,j+1),S(i,j+1)];
+    cx.fillStyle=cx.strokeStyle=col;cx.beginPath();cx.moveTo(...q[0]);cx.lineTo(...q[1]);cx.lineTo(...q[2]);cx.lineTo(...q[3]);cx.closePath();cx.fill();cx.stroke();
+    pts.push([(q[0][0]+q[2][0])/2,(q[0][1]+q[2][1])/2,i,j]);}
+  const[px,py]=S(si+.5,sj+.5);cx.strokeStyle='#1c1915';cx.lineWidth=2;cx.beginPath();cx.moveTo(px,py);cx.lineTo(px,py-26);cx.stroke();
+  cx.fillStyle='#f2b705';cx.beginPath();cx.arc(px,py-30,7,0,6.283);cx.fill();cx.stroke();
+  cx.beginPath();cx.ellipse(px,py,9,5,0,0,6.283);cx.strokeStyle='#f2b705';cx.lineWidth=2.5;cx.stroke();
+  const L=LEG[layer];
+  $('legend').innerHTML=`${L[0]}<i style="background:${layer==='ifg'?'linear-gradient(90deg,'+[0,.17,.33,.5,.67,.83,1].map(u=>`rgb(${hue(u%1).join(',')})`).join(',')+')':'linear-gradient(90deg,'+[0,.33,.66,1].map(u=>`rgb(${seq(u).map(Math.round).join(',')})`).join(',')+')'}"></i><span><span>${L[1]}</span><span>${L[2]}</span></span>`;}
+cv.addEventListener('click',e=>{const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let best=null,bd=400;
+  for(const p of pts){const d=(p[0]-x)**2+(p[1]-y)**2;if(d<bd||(d<bd+30&&best&&p[2]+p[3]>best[2]+best[3])){bd=d;best=p;}}
+  if(best){si=Math.min(N-2,Math.max(1,best[2]));sj=Math.min(N-2,Math.max(1,best[3]));update();}});
+
+/* ---------- point series and forecast ---------- */
+function series(){const d=[],v=[];for(let tt=0;tt<T;tt++){let s=0;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const k=(sj+b)*N+si+a;s+=D[tt*N*N+k]-D[k];}d.push(s/9);}
+  for(let tt=0;tt<T;tt++){if(tt<4){v.push(0);continue;}let sx=0,sy=0,sxy=0,sxx=0;for(let q=tt-4;q<=tt;q++){sx+=q;sy+=d[q];sxy+=q*d[q];sxx+=q*q;}v.push((5*sxy-sx*sy)/(5*sxx-sx*sx));}
+  return{d,v};}
+function forecast(v){const p=[];for(let q=Math.max(5,t-15);q<=t;q++)if(v[q]>.8)p.push([q,1/v[q]]);
+  if(p.length<5)return{p,tf:null};const n=p.length,mx=p.reduce((s,r)=>s+r[0],0)/n,my=p.reduce((s,r)=>s+r[1],0)/n;
+  let sxy=0,sxx=0,syy=0;p.forEach(([x,y])=>{sxy+=(x-mx)*(y-my);sxx+=(x-mx)**2;syy+=(y-my)**2;});
+  const m=sxy/sxx,b=my-m*mx,r2=sxy*sxy/(sxx*syy||1);return{p,m,b,r2,tf:m<0&&r2>.6?-b/m:null};}
+
+function chart(svg,fn){svg._d=()=>{if(cur.d)svg.innerHTML=fn(svg.clientWidth,svg.clientHeight);};}
+const roC=new ResizeObserver(es=>es.forEach(e=>e.target._d&&e.target._d()));roC.observe($('c1'));roC.observe($('c2'));
+let cur={};
+function c1(W,H){const{d,fc}=cur,m={l:40,r:10,t:10,b:24},w=W-m.l-m.r,h=H-m.t-m.b;
+  const ymax=Math.max(10,...d.slice(0,t+1))*1.12,X=x=>m.l+x/120*w,Yv=y=>m.t+h-Math.max(0,Math.min(y,ymax))/ymax*h;
+  const tk=[0,ymax/2,ymax].map(v=>Math.round(v/5)*5);
+  let o=tk.map(v=>`<line x1="${m.l}" x2="${W-m.r}" y1="${Yv(v)}" y2="${Yv(v)}" stroke="var(--line)"/><text x="${m.l-6}" y="${Yv(v)+4}" text-anchor="end">${v}</text>`).join('');
+  o+=[0,30,60,90,120].filter((x,i)=>W>420||i%2===0).map(x=>`<text x="${X(x)}" y="${H-4}" text-anchor="middle">${x===0?'day 0':x}</text>`).join('');
+  o+=SC[sc].rain.map(([dd,mm])=>`<rect x="${X(dd)-2}" y="${m.t+h-mm/62*h*.35}" width="4" height="${mm/62*h*.35}" fill="var(--blue)" opacity=".7"/>`).join('');
+  if(SC[sc].rain.length)o+=`<text x="${X(58)+6}" y="${m.t+h-16}" fill="var(--blue)">rain</text>`;
+  if(fc.tf&&fc.tf<=125)o+=`<line x1="${X(fc.tf)}" x2="${X(fc.tf)}" y1="${m.t}" y2="${m.t+h}" stroke="var(--red)" stroke-dasharray="4 3"/>`;
+  o+=`<line x1="${X(t)}" x2="${X(t)}" y1="${m.t}" y2="${m.t+h}" stroke="var(--ink)" opacity=".35"/>`;
+  o+=`<polyline fill="none" stroke="var(--ink)" stroke-width="2.2" points="${d.slice(0,t+1).map((y,x)=>X(x)+','+Yv(y)).join(' ')}"/>`;
+  o+=`<text x="${m.l+6}" y="${m.t+14}">mm</text>`;return o;}
+function c2(W,H){const{fc}=cur,m={l:40,r:10,t:10,b:24},w=W-m.l-m.r,h=H-m.t-m.b,lo=Math.max(0,t-40),hi=Math.max(t+20,fc.tf?Math.min(fc.tf+5,t+60):t+20);
+  const ymax=1.3,X=x=>m.l+(x-lo)/(hi-lo)*w,Yv=y=>m.t+h-Math.min(y,ymax)/ymax*h;
+  let o=[0,.5,1].map(v=>`<line x1="${m.l}" x2="${W-m.r}" y1="${Yv(v)}" y2="${Yv(v)}" stroke="var(--line)"/><text x="${m.l-6}" y="${Yv(v)+4}" text-anchor="end">${v}</text>`).join('');
+  const st=(hi-lo)>60?20:10;for(let x=Math.ceil(lo/st)*st;x<=hi;x+=st)o+=`<text x="${X(x)}" y="${H-4}" text-anchor="middle">${x}</text>`;
+  o+=`<text x="${m.l+6}" y="${m.t+14}">day/mm</text>`;
+  if(fc.tf){const x0=fc.p[0][0];o+=`<line x1="${X(x0)}" y1="${Yv(fc.m*x0+fc.b)}" x2="${X(fc.tf)}" y2="${Yv(0)}" stroke="var(--red)" stroke-width="2" stroke-dasharray="5 4"/><circle cx="${X(fc.tf)}" cy="${Yv(0)}" r="5" fill="var(--red)"/><text x="${Math.min(X(fc.tf),W-60)}" y="${Yv(0)-10}" text-anchor="middle" fill="var(--red)">day ${fc.tf.toFixed(0)}</text>`;}
+  o+=fc.p.map(([x,y])=>`<circle cx="${X(x)}" cy="${Yv(y)}" r="3.5" fill="var(--ink)"/>`).join('');
+  if(!fc.p.length)o+=`<text x="${m.l+w/2}" y="${m.t+h/2}" text-anchor="middle">Velocity below 0.8 mm/day: no forecast needed</text>`;
+  else if(!fc.tf)o+=`<text x="${m.l+w/2}" y="${m.t+20}" text-anchor="middle">No accelerating trend</text>`;
+  return o;}
+chart($('c1'),c1);chart($('c2'),c2);
+
+/* ---------- risk ---------- */
+const ACT={0:['Continue normal operations.','Review radar and InSAR each shift.'],
+ 1:['Geotechnical engineer inspects the crest for tension cracks.','Raise radar scan rate; review the inverse-velocity trend daily.','No parking or stockpiling below the zone.'],
+ 2:['Withdraw people and equipment from the exclusion zone below the wall.','Barricade the crest and the haul road beneath it.','Notify the mine manager and run the slope-failure response plan.'],
+ 3:['Exclusion zone stays in force.','Survey the failed mass and re-design the wall before re-entry.']};
+const TN=['Green: normal','Amber: watch','Red: evacuate','Failed'],TC=['var(--grn)','var(--amb)','var(--red)','#6e0e28'];
+function rc(s){return s>=15?'#c0281e':s>=8?'#e07b12':s>=4?'#c9a417':'#4f8f55';}
+
+function update(){$('t').value=t;$('dayl').textContent='Day '+t;
+  const{d,v}=series(),fc=forecast(v);cur={d,fc};
+  const failed=fail&&t>=fail&&Wz[sj*N+si]>.3,vv=v[t],ml=pred([vv,t<9?0:(vv-v[t-5])/5,slope[sj*N+si],rainOn(t)?1:0]);
+  const lead=fc.tf?fc.tf-t:null;
+  const lvl=failed?3:(vv>=8||(lead!==null&&lead<7))?2:vv>=1.5?1:0;
+  $('banner').style.display=fail&&t>=fail?'block':'none';$('banner').textContent=`Slope failure on day ${fail}`;
+  const f=field.call(null);let an=0;if(layer!=='anom'){const sv=layer;layer='anom';const z=field();layer=sv;z.forEach(x=>{if(x>4)an++;});}else f.forEach(x=>{if(x>4)an++;});
+  $('reads').innerHTML=[
+    [`${d[t].toFixed(0)} mm`,'Displacement'],[`${failed?'—':vv.toFixed(1)}`,'Velocity, mm/day'],
+    [failed?'Failed':fc.tf?'Day '+fc.tf.toFixed(0):'None','Forecast failure'+(lead!==null&&!failed?`, ${lead.toFixed(0)} d`:'')],
+    [`${(ml*100).toFixed(0)}%`,'Model probability'],[`${(an*.01).toFixed(2)} ha`,'Anomalous area'],
+    [`<span class="tarp" style="background:${TC[lvl]}">${TN[lvl]}</span>`,'Trigger level']
+  ].map(([b,s])=>`<div><b>${b}</b><small>${s}</small></div>`).join('');
+  $('c1')._d();$('c2')._d();
+  const Lk=failed?5:Math.max(lead===null?(vv<1.5?1:2):lead>30?2:lead>14?3:lead>7?4:5,Math.ceil(ml*5)||1),Cs=+$('exp').value;
+  let mx='<div class="ax"></div>'+[1,2,3,4,5].map(c=>`<div class="ax">C${c}</div>`).join('');
+  for(let l=5;l>=1;l--){mx+=`<div class="ax">L${l}</div>`+[1,2,3,4,5].map(c=>`<div style="background:${rc(l*c)}" class="${l===Lk&&c===Cs?'on':''}">${l*c}</div>`).join('');}
+  $('mx').innerHTML=mx;
+  $('rtitle').textContent=`Risk ${Lk*Cs}: ${Lk*Cs>=15?'extreme':Lk*Cs>=8?'high':Lk*Cs>=4?'moderate':'low'} at the monitoring point`;
+  $('acts').innerHTML=ACT[Lk*Cs>=15&&lvl<2&&!failed?2:lvl].map(a=>`<li>${a}</li>`).join('');
+  $('mstat').innerHTML=[[`${(acc*100).toFixed(0)}%`,'Held-out accuracy'],[auc.toFixed(2),'Held-out AUC'],[`${(ml*100).toFixed(0)}%`,'At the point today']].map(([b,s])=>`<div><b>${b}</b><small>${s}</small></div>`).join('');
+  draw();}
+
+$('layers').addEventListener('click',e=>{const k=e.target.dataset.k;if(!k)return;layer=k;for(const b of $('layers').children)b.setAttribute('aria-pressed',b.dataset.k===k);update();});
+$('t').addEventListener('input',e=>{t=+e.target.value;update();});
+$('scn').addEventListener('change',e=>{sc=e.target.value;build();t=Math.min(120,SC[sc].tf?SC[sc].tf-12:80);update();});
+$('exp').addEventListener('change',update);
+$('play').addEventListener('click',()=>{if(playing){clearInterval(playing);playing=null;$('play').textContent='Play';return;}
+  if(t>=120)t=0;$('play').textContent='Pause';playing=setInterval(()=>{t++;if(t>=120){clearInterval(playing);playing=null;$('play').textContent='Play';}update();},matchMedia('(prefers-reduced-motion: reduce)').matches?400:140);});
+const roP=new ResizeObserver(()=>draw());roP.observe(cv);
+
+/* ---------- drill section ---------- */
+const SX=900,SZ=420,GW=90,GH=42;
+const tg=(x,z)=>{const zc=60+(x-150)*.49,d=(z-zc)*.9;let g=(x>120&&x<860)?4.2*(.6+.4*Math.sin(x/90))*Math.exp(-(d*d)/(2*22*22)):0;
+  g+=1.6*Math.exp(-((x-580)**2)/(2*45*45)-((z-65)**2)/(2*16*16));return g+.05;};
+seed=99;const smp=[],holes=[];
+for(let h=0;h<8;h++){const x=100+h*100+gauss()*12,dep=300+rnd()*120;holes.push([x,dep]);for(let z=6;z<dep;z+=12)smp.push([x,z,tg(x,z)*Math.exp(gauss()*.25)]);}
+const est=new Float32Array(GW*GH),tru=new Float32Array(GW*GH);let se=0;
+for(let r=0;r<GH;r++)for(let c=0;c<GW;c++){const x=c*10+5,z=r*10+5;let sw=0,sv=0;
+  for(const[a,b,g]of smp){const dd=((a-x)*.45)**2+(b-z)**2+1;const ww=1/dd;sw+=ww;sv+=ww*g;}
+  est[r*GW+c]=sv/sw;tru[r*GW+c]=tg(x,z);se+=(est[r*GW+c]-tru[r*GW+c])**2;}
+const rmse=Math.sqrt(se/(GW*GH));
+const pitD=x=>{if(x<60||x>560)return 0;const u=1-Math.abs(x-310)/250;return Math.min(165,Math.floor(u*12)*15+15);};
+let sview='est',cut=1;
+$('sview').innerHTML=[['est','Estimate'],['tru','True grade'],['err','Error']].map(([k,n])=>`<button data-k="${k}" aria-pressed="${k===sview}">${n}</button>`).join('');
+const sc2=$('sec'),sx=sc2.getContext('2d');
+function sdraw(){const W=sc2.clientWidth,H=sc2.clientHeight,dpr=devicePixelRatio||1;sc2.width=W*dpr;sc2.height=H*dpr;sx.setTransform(dpr,0,0,dpr,0,0);
+  const ml=44,mt=8,w=W-ml-8,h=H-mt-24,X=x=>ml+x/SX*w,Y=z=>mt+z/SZ*h,cw=w/GW+.6,ch=h/GH+.6;
+  const ink=getComputedStyle(document.body).color;
+  for(let r=0;r<GH;r++)for(let c=0;c<GW;c++){const k=r*GW+c,v=sview==='tru'?tru[k]:sview==='err'?Math.abs(est[k]-tru[k]):est[k];
+    let col;if(sview==='err'){const u=Math.min(1,v/1.5);col=`rgb(${90+u*150|0},${90+u*40|0},${110-u*40|0})`;}
+    else{const u=Math.min(1,v/4.5),[a,b,cc]=seq(u),bl=Math.max(0,Math.min(1,(v-.25)/.9));col=`rgb(${(78+(a-78)*bl)|0},${(72+(b-72)*bl)|0},${(66+(cc-66)*bl)|0})`;}
+    sx.fillStyle=col;sx.fillRect(X(c*10),Y(r*10),cw,ch);
+    if(sview!=='err'&&v>=cut){sx.fillStyle='rgba(255,255,255,.16)';sx.fillRect(X(c*10),Y(r*10),cw,ch);}}
+  const shell=()=>{sx.beginPath();for(let x=0;x<=SX;x+=5)sx.lineTo(X(x),Y(pitD(x)));sx.stroke();};
+  sx.strokeStyle='#fff';sx.lineWidth=5;shell();sx.strokeStyle='#1c1915';sx.lineWidth=2.5;shell();
+  sx.font='600 13px Archivo,sans-serif';sx.fillStyle='#fff';sx.fillText('Pit shell',X(280),Y(165)+18);
+  holes.forEach(([x,dep])=>{sx.strokeStyle='#fff';sx.lineWidth=1.5;sx.beginPath();sx.moveTo(X(x),Y(0));sx.lineTo(X(x),Y(dep));sx.stroke();});
+  smp.forEach(([x,z,g])=>{if(g>=cut){sx.fillStyle='#fff';sx.beginPath();sx.arc(X(x),Y(z),2.4,0,6.283);sx.fill();}});
+  sx.fillStyle=ink;[0,100,200,300,400].forEach(z=>sx.fillText(z+' m',2,Y(z)+4));
+  [0,300,600,900].forEach(x=>{if(W>420||x%600===0)sx.fillText(x+' m',Math.min(X(x),W-40),H-6);});}
+function tons(){let tp=0,gp=0,tu=0,gu=0;const tc=10*10*25*2.7;
+  for(let r=0;r<GH;r++)for(let c=0;c<GW;c++){const g=est[r*GW+c];if(g<cut)continue;if(r*10+5<pitD(c*10+5)){tp+=tc;gp+=tc*g;}else{tu+=tc;gu+=tc*g;}}
+  const oz=g=>(g/31.1035/1000).toFixed(0)+' koz',mt=x=>(x/1e6).toFixed(2)+' Mt';
+  $('tons').innerHTML=[[mt(tp),`Inside the pit, ${tp?(gp/tp).toFixed(2):'0'} g/t`],[oz(gp),'Gold inside the pit'],[mt(tu),`Below the pit, ${tu?(gu/tu).toFixed(2):'0'} g/t`],[oz(gu),'Underground target'],[rmse.toFixed(2)+' g/t','Estimation error, RMSE']].map(([b,s])=>`<div><b>${b}</b><small>${s}</small></div>`).join('');
+  $('cutl').textContent=cut.toFixed(1)+' g/t';}
+$('cut').addEventListener('input',e=>{cut=+e.target.value;sdraw();tons();});
+$('sview').addEventListener('click',e=>{const k=e.target.dataset.k;if(!k)return;sview=k;for(const b of $('sview').children)b.setAttribute('aria-pressed',b.dataset.k===k);sdraw();});
+const roS=new ResizeObserver(()=>sdraw());roS.observe(sc2);
+
+build();update();tons();
+}
+</script>
+</body>
+</html>

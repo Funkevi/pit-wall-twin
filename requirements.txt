@@ -1,0 +1,11 @@
+numpy>=2.0
+scipy>=1.13
+pandas>=2.2
+rasterio>=1.4
+pyproj>=3.6
+pystac-client>=0.8
+planetary-computer>=1.0
+scikit-learn>=1.5
+pillow>=10.0
+requests>=2.31
+pytest>=8.0

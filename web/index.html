@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pit Wall Twin</title>
+<meta name="claude:search" content="A geotechnical digital twin of the Bingham Canyon open pit built on real USGS lidar, Sentinel-2 imagery and 2023-2024 weather. Orbit a 3D model of the pit, scrub two years of modelled Sentinel-1 InSAR and slope-radar monitoring, switch layers (line-of-sight displacement, vertical, interferogram, coherence, factor of safety, machine-learning failure probability, anomaly score), and read an inverse-velocity failure forecast, risk matrix and trigger actions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool for engineers, made calm and approachable
+   IDEA a frosted-glass control room floating over a soft sky: the pit is the centrepiece
+   PICTURE real lidar pit in 3D, live layer colour, weather strip under it
+   COLOUR light: pale sky, mint and lilac light; glass white; ink slate; coral for alarms. dark: deep blue night
+   TYPE Inter Tight 700 for titles and figures, Inter for text
+   LAYOUT laptop: 3D 62% left, readouts right; below risk and model; phone: stacked */
+:root{color-scheme:light;
+ --sky1:#eaf3ff;--sky2:#f3eefe;--sky3:#e6faf4;--blob1:#bcd9ff;--blob2:#d9c8ff;--blob3:#b8f0dc;
+ --glass:rgba(255,255,255,.58);--glass2:rgba(255,255,255,.42);--edge:rgba(255,255,255,.85);--shade:rgba(60,80,120,.12);
+ --ink:#1d2533;--mute:#5a6578;--line:rgba(90,110,140,.22);--chip:rgba(255,255,255,.55);--on:#2c5de5;--onink:#fff;
+ --red:#e8473a;--amb:#f0962a;--grn:#2fa36b;--blue:#2c6fd6;--hz:#f2b705;--scene:#e7eef8}
+:root[data-theme=dark]{color-scheme:dark;
+ --sky1:#0e1524;--sky2:#151a2e;--sky3:#0f1f24;--blob1:#1f3c6e;--blob2:#3a2b63;--blob3:#164a45;
+ --glass:rgba(28,36,54,.55);--glass2:rgba(28,36,54,.4);--edge:rgba(255,255,255,.12);--shade:rgba(0,0,0,.35);
+ --ink:#e8edf6;--mute:#a3afc2;--line:rgba(160,180,210,.2);--chip:rgba(255,255,255,.06);--on:#7aa2ff;--onink:#0e1524;
+ --blue:#7aaef5;--scene:#121a29}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;
+ --sky1:#0e1524;--sky2:#151a2e;--sky3:#0f1f24;--blob1:#1f3c6e;--blob2:#3a2b63;--blob3:#164a45;
+ --glass:rgba(28,36,54,.55);--glass2:rgba(28,36,54,.4);--edge:rgba(255,255,255,.12);--shade:rgba(0,0,0,.35);
+ --ink:#e8edf6;--mute:#a3afc2;--line:rgba(160,180,210,.2);--chip:rgba(255,255,255,.06);--on:#7aa2ff;--onink:#0e1524;
+ --blue:#7aaef5;--scene:#121a29}}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;min-height:100vh;
+ background:radial-gradient(40vw 40vw at 8% 0%,var(--blob1),transparent 70%),radial-gradient(45vw 45vw at 95% 15%,var(--blob2),transparent 70%),radial-gradient(50vw 40vw at 50% 100%,var(--blob3),transparent 70%),linear-gradient(160deg,var(--sky1),var(--sky2) 50%,var(--sky3));background-attachment:fixed;background-color:var(--sky1)}
+.band{padding:clamp(14px,2.2vw,28px) max(3vw,16px)}
+.wrap{max-width:1400px;margin:0 auto}
+h1,h2,.big{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em}
+h1{font-size:clamp(30px,3.8vw,46px);line-height:1.05;margin:0;text-wrap:balance}
+h2{font-size:clamp(20px,2.1vw,25px);line-height:1.15;margin:0 0 6px;text-wrap:balance}
+h3{font-size:15px;margin:0 0 4px}
+p{margin:0}
+.glass{background:var(--glass);border:1px solid var(--edge);border-radius:18px;box-shadow:0 10px 30px var(--shade);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4)}
+.panel{padding:16px}
+.top{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-start;justify-content:space-between}
+.lede{color:var(--mute);max-width:72ch;margin-top:8px}
+.note{font-size:13.5px;color:var(--mute)}
+.theme{display:flex;gap:4px;padding:4px;border-radius:999px}
+.theme button{font:600 14px Inter,sans-serif;min-height:38px;padding:0 14px;border-radius:999px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+.theme button[aria-pressed=true]{background:var(--on);color:var(--onink)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14em),1fr));gap:10px;margin-top:14px}
+.steps div{padding:10px 14px;border-radius:14px;font-size:14.5px}
+.steps b{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--on);color:var(--onink);font-size:13px;margin-right:8px}
+.main{display:grid;gap:16px;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}
+.view{position:relative;height:clamp(360px,48vw,620px);border-radius:14px;overflow:hidden;background:var(--scene)}
+.view canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:15px;text-align:center;padding:20px}
+.float{position:absolute;background:var(--glass);border:1px solid var(--edge);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-radius:12px;color:var(--ink);font-size:13px;padding:7px 11px}
+.legend{left:10px;bottom:10px;pointer-events:none;max-width:calc(100% - 20px)}
+.legend i{display:block;width:210px;max-width:100%;height:9px;border-radius:5px;margin:4px 0}
+.legend span{display:flex;justify-content:space-between;gap:10px}
+.alarm{top:10px;left:10px;background:var(--red);color:#fff;font-weight:700;display:none;border:0}
+.hint{top:10px;right:10px}
+.reset{bottom:10px;right:10px;font:600 13px Inter,sans-serif;cursor:pointer;min-height:36px}
+.lbl{font-size:13px;color:var(--mute);margin:0 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button,.btn{font:600 14px Inter,sans-serif;min-height:38px;padding:0 13px;border-radius:999px;border:1px solid var(--edge);background:var(--chip);color:var(--ink);cursor:pointer;transition:background .15s}
+.chips button:hover,.btn:hover{background:var(--glass)}
+.chips button[aria-pressed=true]{background:var(--on);color:var(--onink);border-color:transparent}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--hz);outline-offset:2px}
+.what{margin:8px 0 10px;padding:8px 12px;border-radius:12px;background:var(--glass2);font-size:14px}
+.time{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.time input{flex:1 1 260px;accent-color:var(--on);height:38px}
+.play{background:var(--on)!important;color:var(--onink)!important;border-color:transparent!important;min-width:84px}
+.date{font:700 19px "Inter Tight",sans-serif;white-space:nowrap;min-width:7.4em;font-variant-numeric:tabular-nums}
+.jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.jumps button{font-size:13px;min-height:34px}
+.strip{position:relative;height:96px;margin-top:8px}
+.strip svg,.fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+svg text{font:12.5px Inter,sans-serif;fill:var(--mute)}
+.reads{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.6em,1fr));gap:10px;margin-bottom:12px}
+.reads div{background:var(--glass2);border:1px solid var(--edge);border-radius:12px;padding:8px 10px}
+.reads b{display:block;font:700 21px/1.15 "Inter Tight",sans-serif;white-space:nowrap}
+.reads small{font-size:12.5px;color:var(--mute)}
+.tarp{display:inline-block;padding:1px 10px;border-radius:999px;color:#fff;font-size:15px}
+.fig{position:relative;height:170px;margin:4px 0 14px}
+.two{display:grid;gap:16px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.matrix{display:grid;grid-template-columns:auto repeat(5,minmax(0,1fr));gap:4px;font-size:13px;margin-top:10px;max-width:420px}
+.matrix div{aspect-ratio:1.7;display:grid;place-items:center;border-radius:7px;color:#fff;font-weight:600}
+.matrix .ax{color:var(--mute);background:none;aspect-ratio:auto;padding:0 6px}
+.matrix .on{outline:3px solid var(--ink);outline-offset:1px}
+ul{margin:10px 0 0;padding-left:20px}li{margin:3px 0}
+select{font:16px Inter,sans-serif;min-height:38px;border-radius:10px;border:1px solid var(--edge);background:var(--chip);color:var(--ink);padding:0 8px}
+.row{display:grid;grid-template-columns:10em minmax(0,1fr) 3.6em;gap:8px;align-items:center;font-size:14px;margin:5px 0}
+.bar{height:10px;background:var(--line);border-radius:5px;position:relative}
+.bar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--on),var(--red));border-radius:5px}
+.row .v{text-align:right;font-variant-numeric:tabular-nums}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15em),1fr));gap:12px;margin-top:12px}
+.flow div{padding:12px 14px;border-radius:14px;background:var(--glass2);border:1px solid var(--edge)}
+.flow p{font-size:14.5px;color:var(--mute)}
+@media(max-width:960px){.main,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.reads b{font-size:18px}.row{grid-template-columns:8em minmax(0,1fr) 3.2em}.hint{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1 id="title">Pit Wall Twin: Bingham Canyon</h1>
+      <p class="lede" id="lede">Real lidar terrain, Sentinel-2 imagery and 2023–24 weather drive a slope-stability model; modelled satellite radar and slope radar watch it, and machine learning turns the readings into a risk decision.</p>
+    </div>
+    <div class="theme glass" role="group" aria-label="Colour theme">
+      <button data-t="light" aria-pressed="false">Light</button><button data-t="dark" aria-pressed="false">Dark</button><button data-t="auto" aria-pressed="true">Auto</button>
+    </div>
+  </div>
+  <div class="steps">
+    <div class="glass"><b>1</b>Press <strong>Play</strong> or drag the date slider to replay two years.</div>
+    <div class="glass"><b>2</b>Pick a <strong>layer</strong> to see movement, risk or the model's warnings.</div>
+    <div class="glass"><b>3</b><strong>Click a pit wall</strong> to read its movement, forecast and risk.</div>
+  </div>
+</div></header>
+
+<section class="band" style="padding-top:0"><div class="wrap main">
+  <div class="glass panel">
+    <p class="lbl">Map layer</p>
+    <div class="chips" id="layers" role="group" aria-label="Map layer"></div>
+    <p class="what" id="what"></p>
+    <div class="view" id="view"><div class="load" id="load">Loading terrain and monitoring data…</div>
+      <div class="float alarm" id="alarm"></div><div class="float hint">Drag to rotate · scroll to zoom · click a wall</div>
+      <div class="float legend" id="legend"></div><button class="float reset" id="reset">Reset view</button></div>
+    <div class="time">
+      <button class="btn play" id="play">Play</button>
+      <span class="date" id="date"></span>
+      <input type="range" id="day" min="0" max="730" value="430" aria-label="Date">
+    </div>
+    <div class="jumps chips" id="jumps" aria-label="Jump to a moment"></div>
+    <p class="note" style="margin-top:10px">Real weather, 2023–24: blue bars are daily rain and snow, blue shading is the snowpack, the black line is the modelled groundwater level, the red line marks the failure.</p>
+    <div class="strip"><svg id="wx" aria-label="Daily precipitation, snowpack and groundwater index"></svg></div>
+  </div>
+
+  <div class="glass panel">
+    <h2>Selected point</h2>
+    <div class="reads" id="reads"></div>
+    <h3>Displacement at the point</h3>
+    <p class="note" id="srcnote"></p>
+    <div class="fig"><svg id="c1"></svg></div>
+    <h3>When will it fail? (inverse-velocity forecast)</h3>
+    <p class="note">As a slope speeds up, 1/velocity falls in a straight line; where it reaches zero is the predicted failure date. Shaded band: 90% range.</p>
+    <div class="fig"><svg id="c2"></svg></div>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap two">
+  <div class="glass panel">
+    <h2 id="rtitle">Risk and decision</h2>
+    <p class="note">Likelihood from the forecast lead time and the model; consequence from what is working below the wall.</p>
+    <div style="margin-top:10px"><label>Below the wall <select id="exp">
+      <option value="2">Area closed, no access</option>
+      <option value="3">Light vehicles passing</option>
+      <option value="5" selected>Shovel and trucks loading</option></select></label></div>
+    <div class="matrix" id="mx"></div>
+    <ul id="acts"></ul>
+  </div>
+  <div class="glass panel">
+    <h2>Failure model</h2>
+    <p class="note" id="mlnote"></p>
+    <div class="reads" id="mlreads" style="margin-top:12px"></div>
+    <h3>What the model relies on</h3>
+    <p class="note">Drop in ROC-AUC when each feature is shuffled.</p>
+    <div id="imp" style="margin-top:6px"></div>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap glass panel">
+  <h2>How the twin is built</h2>
+  <div class="flow">
+    <div><h3>1 · Real site data</h3><p id="prov1"></p></div>
+    <div><h3>2 · Geomechanics</h3><p>Snowpack and groundwater from the real weather raise pore pressure; infinite-slope factor of safety on the lidar inter-ramp angles; strain-softening creep that can run away to failure.</p></div>
+    <div><h3>3 · Remote sensing</h3><p>Sentinel-1 ascending and descending line of sight, radar shadow and layover from the terrain, coherence loss, layered and turbulent atmosphere, phase aliasing; then elevation-delay correction and two-track decomposition.</p></div>
+    <div><h3>4 · Machine learning</h3><p id="mlflow"></p></div>
+    <div><h3>5 · Forecast and decision</h3><p>Daily slope-radar readings, Voight / Fukuzono inverse velocity with bootstrap bands, trigger-action levels and a 5 × 5 risk matrix.</p></div>
+  </div>
+  <p class="note" style="margin-top:12px">Terrain, imagery and weather are real. Ground movement, radar and InSAR readings are modelled from them, not measured.</p>
+</div></section>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- load ---------- */
+const M=await (await fetch('data/meta.json')).json();
+/* arrays arrive packed losslessly in RGB PNGs (3 bytes per pixel); unpack without colour management */
+const bin=async(f,T)=>{const info=M.files[f],blob=await (await fetch('data/'+info.file)).blob();
+  const bmp=await createImageBitmap(blob,{colorSpaceConversion:'none',premultiplyAlpha:'none'});
+  const cv=new OffscreenCanvas(bmp.width,bmp.height),cx=cv.getContext('2d',{colorSpace:'srgb'});cx.drawImage(bmp,0,0);
+  const px=cx.getImageData(0,0,bmp.width,bmp.height).data,out=new Uint8Array(info.bytes);
+  for(let i=0,j=0;j<info.bytes;i+=4){out[j++]=px[i];if(j<info.bytes)out[j++]=px[i+1];if(j<info.bytes)out[j++]=px[i+2];}
+  return new T(out.buffer);};
+const [terr,losA,losD,prob,anom,fos,cohA,cohD,failed,ssr]=await Promise.all([
+  bin('terrain',Uint16Array),bin('los_asc',Int16Array),bin('los_dsc',Int16Array),bin('prob',Uint8Array),bin('anom',Uint8Array),
+  bin('fos',Uint8Array),bin('coh_asc',Uint8Array),bin('coh_dsc',Uint8Array),bin('failed',Int16Array),bin('ssr',Uint16Array)]);
+const N=M.grid.n,NN=N*N,RN=M.grid.render_n,K=M.epochs.length,DAYS=M.dates.length,SZ=M.grid.size_m;
+const [b0,b1,c0,c1]=M.ssr_box,BW=c1-c0,BH=b1-b0;
+const F=M.failure;
+$('prov1').textContent=`${M.provenance.terrain}. ${M.provenance.imagery}. ${M.provenance.weather}.`;
+$('mlflow').textContent=`${M.ml.realisations} Monte Carlo realisations on the real terrain; gradient-boosted classifier for failure within ${M.ml.horizon_days} days from InSAR observables only, validated by holding out whole realisations; Isolation Forest anomaly baseline.`;
+if(F)$('lede').textContent=`In this modelled run, the record 2023 snowmelt nudges the north-east wall into slow creep; the wet spring of 2024 drives it to failure on ${fmt(F.date)} (${F.area_ha} ha). Terrain, imagery and weather are real; the ground movement and monitoring are modelled from them.`;
+function fmt(d){const [y,m,dd]=d.split('-').map(Number);return new Date(y,m-1,dd).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});}
+
+/* ---------- state ---------- */
+let day=Math.min(DAYS-1,F?F.day-12:430),layer='asc',pick=F?F.cell.slice():[N/2|0,N/2|0],playing=null;
+const LAY=[['img','Satellite image'],['asc','Movement (radar A)'],['dsc','Movement (radar B)'],['up','Rise / sink'],['ifg','Interferogram'],['coh','Signal quality'],['fos','Safety factor'],['ml','AI failure risk'],['anom','Unusual movement']];
+const WHAT={img:'Sentinel-2 colour image draped on the 2 m lidar terrain. No data overlay.',
+ asc:'Ground movement seen by Sentinel-1 on its ascending pass (looking east). Red: moving away from the satellite; blue: towards it.',
+ dsc:'The same, from the descending pass (looking west). Combining both passes separates sideways from vertical motion.',
+ up:'Vertical motion from combining both passes. Red: sinking; blue: rising. Pit walls sliding down show as red.',
+ ifg:'Raw radar fringes: each full colour cycle is 2.8 cm of movement towards or away from the satellite.',
+ coh:'How reliable the radar signal is. Grey areas are lost to radar shadow, steep faces or mining traffic.',
+ fos:'Factor of safety from the slope model: resisting force divided by driving force. Below 1.0 the slope fails.',
+ ml:'Machine-learning probability that this ground fails within 60 days, from radar readings only.',
+ anom:'Isolation Forest score: how unlike the first months each pixel is behaving now. Catches change without labels.'};
+const setWhat=()=>{$('what').textContent=WHAT[layer];};
+$('layers').innerHTML=LAY.map(([k,n])=>`<button data-k="${k}" aria-pressed="${k===layer}">${n}</button>`).join('');
+const epochAt=d=>{let k=0;while(k+1<K&&M.epochs[k+1]<=d)k++;return k;};
+const los=(A,k,i)=>{const v=A[k*NN+i];return v===-32768?NaN:v/10;};
+const LA=M.tracks.ascending.los,LD=M.tracks.descending.los,det=LA[0]*LD[2]-LA[2]*LD[0];
+const upAt=(k,i)=>{const a=los(losA,k,i),d=los(losD,k,i);return (LA[0]*d-LD[0]*a)/det;};
+
+/* ---------- colour maps ---------- */
+const lerp=(s,u)=>{u=Math.max(0,Math.min(1,u))*(s.length-1);const i=Math.min(s.length-2,u|0),f=u-i;return s[i].map((v,j)=>v+(s[i+1][j]-v)*f);};
+const DIV=[[33,82,166],[103,169,207],[247,247,247],[239,138,98],[178,24,43]];
+const SEQ=[[255,235,130],[253,174,60],[232,37,26],[120,10,40]];
+const FOSC=[[178,24,43],[239,138,98],[250,230,150],[120,190,120],[30,120,70]];
+const hue=u=>{const h=u*6,x=1-Math.abs(h%2-1),m=[[1,x,0],[x,1,0],[0,1,x],[0,x,1],[x,0,1],[1,0,x]][Math.floor(h)%6];return m.map(v=>30+v*215);};
+const LEG={img:null,asc:['Line-of-sight, ascending','−60 mm away','+60 mm toward',DIV],dsc:['Line-of-sight, descending','−60 mm away','+60 mm toward',DIV],
+  up:['Vertical, from both tracks','−80 mm down','+80 mm up',DIV],ifg:['Wrapped phase, ascending','0','2π = 27.7 mm','hue'],
+  coh:['Coherence (grey: lost)','0.35','1',SEQ],fos:['Factor of safety','0.8','2.0',FOSC],ml:[`Probability of failure in ${M.ml.horizon_days} days`,'0','100%',SEQ],anom:['Isolation Forest anomaly score','low','high',SEQ]};
+function cellColor(k,i){
+  switch(layer){
+  case 'asc':case 'dsc':{const v=los(layer==='asc'?losA:losD,k,i);if(isNaN(v))return null;const a=Math.min(1,Math.abs(v)/8);return [...lerp(DIV,.5+v/120),a*235];}
+  case 'up':{const v=upAt(k,i);if(isNaN(v))return null;const a=Math.min(1,Math.abs(v)/10);return [...lerp(DIV,.5+v/160),a*235];}
+  case 'ifg':{const v=los(losA,k,i);if(isNaN(v))return null;const ph=((v/27.73)%1+1)%1;return [...hue(ph),170];}
+  case 'coh':{const c=cohA[i]/255;return c?[...lerp(SEQ,(c-.35)/.65),190]:[90,90,90,150];}
+  case 'fos':{const v=fos[k*NN+i];if(!v)return null;const f=.8+v/255*1.2;return [...lerp(FOSC,(f-.8)/1.2),f<1.6?200:90];}
+  case 'ml':{const p=prob[k*NN+i]/255;return p<.02?null:[...lerp(SEQ,p),Math.min(1,p*3)*235];}
+  case 'anom':{const p=anom[k*NN+i]/255;return p<.15?null:[...lerp(SEQ,p),Math.min(1,(p-.15)*3)*235];}}
+  return null;}
+
+/* ---------- 3D ---------- */
+const view=$('view');
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(2,devicePixelRatio));view.prepend(renderer.domElement);
+const scene=new THREE.Scene();const sceneBg=()=>{scene.background=new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--scene').trim()||'#e7eef8');};sceneBg();
+const cam=new THREE.PerspectiveCamera(38,1,.01,100);
+const S=1/1000,geo=new THREE.PlaneGeometry(SZ*S,SZ*S,RN-1,RN-1);geo.rotateX(-Math.PI/2);
+const zmid=(M.grid.z_max+M.grid.z_min)/2;
+{const p=geo.attributes.position;for(let r=0;r<RN;r++)for(let c=0;c<RN;c++)p.setY(r*RN+c,(terr[r*RN+c]/10+M.grid.z_min-zmid)*S);geo.computeVertexNormals();}
+const base=new Image();base.src='data/texture.jpg';await base.decode();
+const TX=base.width,comp=document.createElement('canvas');comp.width=comp.height=TX;const cc=comp.getContext('2d');
+const ov=document.createElement('canvas');ov.width=ov.height=N;const oc=ov.getContext('2d'),oimg=oc.createImageData(N,N);
+const tex=new THREE.CanvasTexture(comp);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=8;
+const mesh=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({map:tex}));scene.add(mesh);
+scene.add(new THREE.HemisphereLight(0xffffff,0x444444,1.7));const sun=new THREE.DirectionalLight(0xffffff,.9);sun.position.set(-2,3,-1);scene.add(sun);
+const pin=new THREE.Mesh(new THREE.ConeGeometry(.045,.16,16),new THREE.MeshBasicMaterial({color:0xf2c200}));pin.rotation.x=Math.PI;scene.add(pin);
+const HOME=[[1.6,2.3,3.4],[.25,-.2,-.2]];cam.position.set(...HOME[0]);const ctl=new OrbitControls(cam,renderer.domElement);ctl.target.set(...HOME[1]);
+$('reset').addEventListener('click',()=>{cam.position.set(...HOME[0]);ctl.target.set(...HOME[1]);});ctl.enableDamping=true;ctl.maxPolarAngle=1.45;ctl.minDistance=.8;ctl.maxDistance=9;
+function resize(){const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}
+new ResizeObserver(resize).observe(view);resize();
+(function loop(){ctl.update();renderer.render(scene,cam);requestAnimationFrame(loop);})();
+$('load').remove();
+
+function heightAt(r,c){const rr=Math.min(RN-1,Math.round((r+.5)/N*RN)),cc2=Math.min(RN-1,Math.round((c+.5)/N*RN));return (terr[rr*RN+cc2]/10+M.grid.z_min-zmid)*S;}
+function paint(){const k=epochAt(day);
+  for(let i=0;i<NN;i++){const col=layer==='img'?null:cellColor(k,i),o=i*4;
+    if(col){oimg.data[o]=col[0];oimg.data[o+1]=col[1];oimg.data[o+2]=col[2];oimg.data[o+3]=col[3];}else oimg.data[o+3]=0;
+    if(failed[i]>=0&&failed[i]<=day&&layer!=='img'){oimg.data[o]=40;oimg.data[o+1]=10;oimg.data[o+2]=20;oimg.data[o+3]=150;}}
+  oc.putImageData(oimg,0,0);
+  cc.globalAlpha=1;cc.drawImage(base,0,0);cc.imageSmoothingEnabled=true;cc.drawImage(ov,0,0,TX,TX);
+  const u=TX/N;cc.setLineDash([u*.8,u*.6]);cc.lineWidth=u*.35;cc.strokeStyle='#f2c200';cc.strokeRect(c0*u,b0*u,BW*u,BH*u);cc.setLineDash([]);
+  tex.needsUpdate=true;
+  const [r,c]=pick;pin.position.set(((c+.5)/N-.5)*SZ*S,heightAt(r,c)+.09,((r+.5)/N-.5)*SZ*S);
+  const L=LEG[layer];$('legend').style.display=L?'block':'none';
+  if(L){const g=L[3]==='hue'?[0,.17,.33,.5,.67,.83,1].map(u=>`rgb(${hue(u%1).map(Math.round)})`):[0,.25,.5,.75,1].map(u=>`rgb(${lerp(L[3],u).map(Math.round)})`);
+    $('legend').innerHTML=`${esc(L[0])}<i style="background:linear-gradient(90deg,${g.join(',')})"></i><span><span>${esc(L[1])}</span><span>${esc(L[2])}</span></span>`;}
+  const fl=F&&day>=F.day;$('alarm').style.display=fl?'block':'none';if(fl)$('alarm').textContent=`Slope failure ${fmt(F.date)}`;}
+const ray=new THREE.Raycaster(),mp=new THREE.Vector2();let down=null;
+renderer.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+renderer.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;
+  const b=renderer.domElement.getBoundingClientRect();mp.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);ray.setFromCamera(mp,cam);
+  const h=ray.intersectObject(mesh)[0];if(!h)return;pick=[Math.min(N-1,Math.floor((1-h.uv.y)*N)),Math.min(N-1,Math.floor(h.uv.x*N))];update();});
+
+/* ---------- forecast (port of pwt.forecast) ---------- */
+function velocity(d,w=3){const v=new Array(d.length).fill(NaN),xs=[...Array(w).keys()],xm=(w-1)/2,sxx=xs.reduce((s,x)=>s+(x-xm)**2,0);
+  for(let i=w-1;i<d.length;i++){let ym=0;for(let j=0;j<w;j++)ym+=d[i-w+1+j];ym/=w;let s=0;for(let j=0;j<w;j++)s+=(j-xm)*(d[i-w+1+j]-ym);v[i]=s/sxx;}return v;}
+function fit(x,y){const n=x.length,mx=x.reduce((a,b)=>a+b)/n,my=y.reduce((a,b)=>a+b)/n;let sxy=0,sxx=0,syy=0;for(let i=0;i<n;i++){sxy+=(x[i]-mx)*(y[i]-my);sxx+=(x[i]-mx)**2;syy+=(y[i]-my)**2;}const m=sxy/sxx;return{m,b:my-m*mx,r2:syy?sxy*sxy/(sxx*syy):0};}
+function forecastIV(v,now,win=21,minV=1){const x=[],y=[];for(let t=Math.max(0,now-win+1);t<=now;t++)if(v[t]>minV){x.push(t);y.push(1/v[t]);}
+  if(x.length<6)return{pts:[],tf:null};const f=fit(x,y),pts=x.map((t,i)=>[t,y[i]]);if(f.m>=0||f.r2<.5)return{pts,tf:null,f};
+  let s=12345;const rnd=()=>(s=s*16807%2147483647)/2147483647,bs=[];
+  for(let b=0;b<400;b++){const xi=[],yi=[];for(let i=0;i<x.length;i++){const j=Math.floor(rnd()*x.length);xi.push(x[j]);yi.push(y[j]);}if(Math.max(...xi)===Math.min(...xi))continue;const g=fit(xi,yi);if(g.m<0){const t=-g.b/g.m;if(t>now-1&&isFinite(t))bs.push(t);}}
+  bs.sort((a,b)=>a-b);const q=p=>bs[Math.min(bs.length-1,Math.floor(p*bs.length))];
+  return{pts,f,tf:-f.b/f.m,lo:bs.length>20?q(.05):null,hi:bs.length>20?q(.95):null};}
+
+/* ---------- charts ---------- */
+const ro=new ResizeObserver(es=>es.forEach(e=>e.target._d&&e.target._d()));
+function chart(id,fn){const s=$(id);s._d=()=>{if(cur)s.innerHTML=fn(s.clientWidth,s.clientHeight);};ro.observe(s);}
+let cur=null;
+const dateTick=(X,W,H,lo,hi)=>{let o='';for(let y=2023;y<=2025;y++)for(const m of [0,6]){const d=Math.round((new Date(y,m,1)-new Date(2023,0,1))/864e5);if(d<lo||d>hi)continue;if(W<520&&m)continue;o+=`<text x="${X(d)}" y="${H-3}" text-anchor="middle">${m?'Jul':''} ${m&&W<700?'':y}</text>`;}return o;};
+chart('c1',(W,H)=>{const {ins,ssrd}=cur,m={l:44,r:10,t:10,b:22},w=W-m.l-m.r,h=H-m.t-m.b;
+  const vals=[...ins.filter(p=>p[0]<=day).map(p=>p[1]),...(ssrd?ssrd.slice(0,day+1):[])].filter(isFinite);
+  const lo=Math.min(-5,...vals),hi=Math.max(5,...vals),X=d=>m.l+d/(DAYS-1)*w,Y=v=>m.t+h-(v-lo)/(hi-lo)*h;
+  let o=[lo,0,hi].filter((v,i)=>i!==1||Math.min(Y(0)-Y(hi),Y(lo)-Y(0))>18).map(v=>`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${m.l-5}" y="${Y(v)+4}" text-anchor="end">${Math.round(v)}</text>`).join('');
+  o+=dateTick(X,W,H,0,DAYS);if(F)o+=`<line x1="${X(F.day)}" x2="${X(F.day)}" y1="${m.t}" y2="${m.t+h}" stroke="var(--red)" stroke-dasharray="3 3" opacity="${day>=F.day?1:0}"/>`;
+  o+=`<line x1="${X(day)}" x2="${X(day)}" y1="${m.t}" y2="${m.t+h}" stroke="var(--ink)" opacity=".3"/>`;
+  if(ssrd)o+=`<polyline fill="none" stroke="var(--red)" stroke-width="2" points="${ssrd.slice(0,day+1).map((v,d)=>X(d)+','+Y(v)).join(' ')}"/>`;
+  o+=ins.filter(p=>p[0]<=day&&isFinite(p[1])).map(p=>`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="2.6" fill="var(--blue)"/>`).join('');
+  o+=`<text x="${m.l+6}" y="${m.t+13}">mm</text>`;return o;});
+chart('c2',(W,H)=>{const {fc}=cur,m={l:44,r:12,t:10,b:22},w=W-m.l-m.r,h=H-m.t-m.b;
+  if(!fc)return `<text x="${W/2}" y="${H/2}" text-anchor="middle">Pick a point inside the dashed slope-radar box</text>`;
+  const lo=Math.max(0,day-45),hi=Math.max(day+15,fc.tf?Math.min(fc.hi||fc.tf,day+60)+3:day+15),ym=Math.max(.5,...fc.pts.map(p=>p[1]))*1.1;
+  const X=d=>m.l+(d-lo)/(hi-lo)*w,Y=v=>m.t+h-Math.min(v,ym)/ym*h;
+  let o=[0,ym/2,ym].map(v=>`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${m.l-5}" y="${Y(v)+4}" text-anchor="end">${v.toFixed(2)}</text>`).join('');
+  const st=(hi-lo)>50?14:7;for(let d=Math.ceil(lo/st)*st;d<=hi;d+=st)o+=`<text x="${X(d)}" y="${H-3}" text-anchor="middle">${fmt(M.dates[Math.min(DAYS-1,d)]||M.dates[DAYS-1]).replace(/ \d{4}$/,'')}</text>`;
+  o+=`<text x="${m.l+6}" y="${m.t+13}">1/v, day/mm</text>`;
+  if(fc.tf){if(fc.lo!=null)o+=`<rect x="${X(fc.lo)}" y="${Y(ym*.08)}" width="${Math.max(2,X(fc.hi)-X(fc.lo))}" height="${Y(0)-Y(ym*.08)}" fill="var(--red)" opacity=".25"/>`;
+    const x0=fc.pts[0][0];o+=`<line x1="${X(x0)}" y1="${Y(fc.f.m*x0+fc.f.b)}" x2="${X(fc.tf)}" y2="${Y(0)}" stroke="var(--red)" stroke-width="2" stroke-dasharray="5 4"/><circle cx="${X(fc.tf)}" cy="${Y(0)}" r="5" fill="var(--red)"/>`;
+    if(F&&F.day>=lo&&F.day<=hi&&day>=F.day)o+=`<line x1="${X(F.day)}" x2="${X(F.day)}" y1="${m.t}" y2="${m.t+h}" stroke="var(--ink)" stroke-dasharray="2 3"/>`;}
+  o+=fc.pts.map(([x,y])=>`<circle cx="${X(x)}" cy="${Y(y)}" r="3" fill="var(--ink)"/>`).join('');
+  if(!fc.pts.length)o+=`<text x="${m.l+w/2}" y="${m.t+h/2}" text-anchor="middle">Velocity under 1 mm/day: no forecast</text>`;
+  else if(!fc.tf)o+=`<text x="${m.l+w/2}" y="${m.t+16}" text-anchor="middle">No accelerating trend</text>`;
+  return o;});
+chart('wx',(W,H)=>{const m={l:44,r:10,t:6,b:20},w=W-m.l-m.r,h=H-m.t-m.b,X=d=>m.l+d/(DAYS-1)*w,wx=M.weather;
+  const pm=Math.max(...wx.precip_mm),sm=Math.max(...wx.swe_mm);let o='';
+  o+=`<path d="M${X(0)},${m.t+h} `+wx.swe_mm.map((v,d)=>`L${X(d)},${m.t+h-v/sm*h*.9}`).join(' ')+` L${X(DAYS-1)},${m.t+h}Z" fill="var(--blue)" opacity=".18"/>`;
+  o+=wx.precip_mm.map((v,d)=>v>1?`<rect x="${X(d)}" y="${m.t+h-v/pm*h*.8}" width="${Math.max(1,w/DAYS)}" height="${v/pm*h*.8}" fill="var(--blue)"/>`:'').join('');
+  o+=`<polyline fill="none" stroke="var(--ink)" stroke-width="1.6" points="${wx.head_idx.map((v,d)=>X(d)+','+(m.t+h-v*h*.95)).join(' ')}"/>`;
+  o+=M.epochs.map(d=>`<line x1="${X(d)}" x2="${X(d)}" y1="${m.t+h}" y2="${m.t+h+3}" stroke="var(--mute)"/>`).join('');
+  if(F)o+=`<line x1="${X(F.day)}" x2="${X(F.day)}" y1="${m.t}" y2="${m.t+h}" stroke="var(--red)" stroke-width="2"/>`;
+  o+=`<line x1="${X(day)}" x2="${X(day)}" y1="${m.t}" y2="${m.t+h}" stroke="var(--ink)" stroke-width="2"/>`;
+  o+=dateTick(X,W,H,0,DAYS);
+  o+=`<text x="${m.l-5}" y="${m.t+11}" text-anchor="end">wx</text>`;return o;});
+
+/* ---------- risk ---------- */
+const ACT={0:['Continue normal operations.','Review InSAR each new acquisition and slope radar each shift.'],
+ 1:['Geotechnical engineer inspects the crest for tension cracks.','Raise radar scan rate; review the inverse-velocity trend every shift.','No parking or stockpiling below the zone; review dewatering.'],
+ 2:['Withdraw people and equipment from the exclusion zone below the wall.','Barricade the crest and the haul road beneath it.','Notify the mine manager and run the slope-failure response plan.'],
+ 3:['Exclusion zone stays in force.','Survey the failed mass with drone lidar before re-entry; re-design the wall.']};
+const TN=['Green: normal','Amber: watch','Red: evacuate','Failed'],TC=['var(--grn)','var(--amb)','var(--red)','#6e0e28'];
+const rc=s=>s>=15?'#c0281e':s>=8?'#e07b12':s>=4?'#c9a417':'#4f8f55';
+
+function update(){
+  $('day').value=day;$('date').textContent=fmt(M.dates[day]);
+  const [r,c]=pick,i=r*N+c,k=epochAt(day);
+  const ins=M.epochs.map((d,kk)=>[d,los(losA,kk,i)]);
+  const inBox=r>=b0&&r<b1&&c>=c0&&c<c1;let ssrd=null,v=null,fc=null;
+  if(inBox){ssrd=[];const bi=(r-b0)*BW+(c-c0);for(let d=0;d<DAYS;d++)ssrd.push(ssr[d*BW*BH+bi]/10);
+    const s0=ssrd[0];ssrd=ssrd.map(x=>x-s0);v=velocity(ssrd);fc=forecastIV(v,day);}
+  cur={ins,ssrd,fc};
+  const isFailed=failed[i]>=0&&failed[i]<=day;
+  const insV=(()=>{const a=los(losA,k,i),b=k>=3?los(losA,k-3,i):NaN;return (a-b)/(M.epochs[k]-M.epochs[Math.max(0,k-3)])*365.25;})();
+  const vNow=v?v[day]:NaN,lead=fc&&fc.tf?fc.tf-day:null,p=prob[k*NN+i]/255,fs=fos[k*NN+i]?(.8+fos[k*NN+i]/255*1.2):NaN;
+  const lvl=isFailed?3:(vNow>=10||(lead!=null&&lead<7))?2:(vNow>=1||p>=.5)?1:0;
+  $('reads').innerHTML=[
+    [isFinite(insV)?`${insV.toFixed(0)}`:'lost','Satellite radar, mm/yr'],
+    [inBox?(isFailed?'—':vNow.toFixed(1)):'n/a','Slope radar, mm/day'],
+    [isFailed?'Failed':fc&&fc.tf?fmt(M.dates[Math.min(DAYS-1,Math.round(fc.tf))]||M.dates[DAYS-1]).replace(/ \d{4}$/,''):'None',fc&&fc.tf&&!isFailed?`Forecast, in ${Math.max(0,Math.round(lead))} d${fc.lo!=null?` (${Math.max(0,Math.round(fc.lo-day))}–${Math.max(0,Math.round(fc.hi-day))} d)`:''}`:'Forecast failure'],
+    [`${(p*100).toFixed(0)}%`,`AI risk, next ${M.ml.horizon_days} days`],
+    [isFinite(fs)?fs.toFixed(2):'—','Safety factor'],
+    [`<span class="tarp" style="background:${TC[lvl]}">${TN[lvl]}</span>`,'Trigger level']
+  ].map(([b,s])=>`<div><b class="big">${b}</b><small>${esc(s)}</small></div>`).join('');
+  $('srcnote').textContent=inBox?'Red line: ground-based slope radar, daily. Blue dots: satellite radar every 12 days; gaps mean the signal was lost (moving too fast or poor signal).':'Blue dots: satellite radar every 12 days. Click inside the dashed yellow box for daily slope-radar readings and a failure forecast.';
+  ['c1','c2','wx'].forEach(id=>$(id)._d());
+  const Lk=isFailed?5:Math.max(lead==null?(lvl?2:1):lead>30?2:lead>14?3:lead>7?4:5,Math.ceil(p*5)||1),Cs=+$('exp').value,R=Lk*Cs;
+  let mx='<div class="ax"></div>'+[1,2,3,4,5].map(c=>`<div class="ax">C${c}</div>`).join('');
+  for(let l=5;l>=1;l--)mx+=`<div class="ax">L${l}</div>`+[1,2,3,4,5].map(c=>`<div style="background:${rc(l*c)}" class="${l===Lk&&c===Cs?'on':''}">${l*c}</div>`).join('');
+  $('mx').innerHTML=mx;$('rtitle').textContent=`Risk ${R}: ${R>=15?'extreme':R>=8?'high':R>=4?'moderate':'low'} at the selected point`;
+  $('acts').innerHTML=ACT[isFailed?3:R>=15?2:lvl].map(a=>`<li>${esc(a)}</li>`).join('');
+  paint();}
+
+/* ---------- model panel ---------- */
+const ml=M.ml,leads=ml.lead_times.filter(x=>x!=null);
+$('mlnote').textContent=`Gradient-boosted trees, ${ml.n_samples.toLocaleString()} samples from ${ml.realisations} realisations, cross-validated by holding out whole realisations. Target: the pixel fails within ${ml.horizon_days} days; ${(ml.base_rate*100).toFixed(1)}% of samples do. A warning counts only if it stays above 50% at every acquisition until failure. Here the model is an early screen; the slope-radar forecast makes the final call.`;
+$('mlreads').innerHTML=[[ml.roc_auc.toFixed(3),'ROC-AUC'],[ml.pr_auc.toFixed(2),`PR-AUC (base ${ml.base_rate.toFixed(3)})`],[ml.brier.toFixed(3),'Brier score'],
+  [leads.length?`${Math.min(...leads)}–${Math.max(...leads)} d`:'—','Sustained warning, held-out failures'],[ml.false_alarm!=null?`${Math.round(ml.false_alarm*100)}%`:'—','Acquisitions with a false alarm'],[ml.reference_lead?`${ml.reference_lead} d`:'None held','Sustained warning, this run']].map(([b,s])=>`<div><b class="big">${b}</b><small>${esc(s)}</small></div>`).join('');
+const imp=Object.entries(ml.importance).sort((a,b)=>b[1]-a[1]).slice(0,8),im=Math.max(1e-4,imp[0][1]);
+const NAMES={v36_asc:'Velocity, 36 d, asc',v36_dsc:'Velocity, 36 d, desc',v96_asc:'Velocity, 96 d, asc',v96_dsc:'Velocity, 96 d, desc',acc_asc:'Acceleration, asc',acc_dsc:'Acceleration, desc',lost_asc:'Signal lost, asc',lost_dsc:'Signal lost, desc',coh_asc:'Coherence, asc',coh_dsc:'Coherence, desc',slope:'Inter-ramp angle',face:'Face angle',depth:'Pit depth',curv:'Curvature',rech30:'Recharge, 30 d',rech90:'Recharge, 90 d',head:'Groundwater index'};
+$('imp').innerHTML=imp.map(([k,v])=>`<div class="row"><span>${esc(NAMES[k]||k)}</span><div class="bar"><i style="width:${Math.max(0,v)/im*100}%"></i></div><span class="v">${v.toFixed(3)}</span></div>`).join('');
+
+/* ---------- events ---------- */
+$('layers').addEventListener('click',e=>{const k=e.target.dataset.k;if(!k)return;layer=k;for(const b of $('layers').children)b.setAttribute('aria-pressed',b.dataset.k===k);setWhat();paint();});
+/* jumps to key moments */
+const dIdx=s=>Math.max(0,M.dates.indexOf(s));
+const JUMPS=[['Winter 2023',dIdx('2023-02-01')],['2023 snowmelt',dIdx('2023-05-15')],['Quiet autumn',dIdx('2023-10-15')]];
+if(F)JUMPS.push(['3 weeks before failure',F.day-21],['1 week before',F.day-7],['Failure day',F.day]);
+$('jumps').innerHTML='<span class="note" style="align-self:center">Jump to:</span>'+JUMPS.map(([n,d])=>`<button data-d="${d}">${esc(n)}</button>`).join('');
+$('jumps').addEventListener('click',e=>{const d=e.target.dataset.d;if(d==null)return;day=+d;update();});
+/* theme */
+const root=document.documentElement;
+function setTheme(t){if(t==='auto')root.removeAttribute('data-theme');else root.setAttribute('data-theme',t);
+  for(const b of document.querySelectorAll('.theme button'))b.setAttribute('aria-pressed',b.dataset.t===t);
+  try{localStorage.setItem('pwt-theme',t);}catch(e){}sceneBg();['c1','c2','wx'].forEach(id=>$(id)._d());}
+document.querySelector('.theme').addEventListener('click',e=>{const t=e.target.dataset.t;if(t)setTheme(t);});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',sceneBg);
+let saved='auto';try{saved=localStorage.getItem('pwt-theme')||'auto';}catch(e){}setTheme(saved);setWhat();
+$('day').addEventListener('input',e=>{day=+e.target.value;update();});
+$('exp').addEventListener('change',update);
+$('play').addEventListener('click',()=>{if(playing){clearInterval(playing);playing=null;$('play').textContent='Play';return;}
+  if(day>=DAYS-1)day=0;$('play').textContent='Pause';const step=matchMedia('(prefers-reduced-motion: reduce)').matches?6:2;
+  playing=setInterval(()=>{day=Math.min(DAYS-1,day+step);if(day>=DAYS-1){clearInterval(playing);playing=null;$('play').textContent='Play';}update();},90);});
+update();
+</script>
+</body>
+</html>
